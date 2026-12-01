@@ -19,6 +19,8 @@ export default function AdminScreen() {
   const [deporte, setDeporte] = useState("");
   const [estadoFisico, setEstadoFisico] = useState("BUENO");
   const [cantidadTotal, setCantidadTotal] = useState("1");
+  const [editingMaterialId, setEditingMaterialId] = useState(null);
+  const [editCantidad, setEditCantidad] = useState("");
 
   const [notas, setNotas] = useState("");
 
@@ -73,34 +75,36 @@ export default function AdminScreen() {
     }
   }
 
-  async function updateMaterial(item) {
-    Alert.prompt?.(
-      "Actualizar cantidad",
-      `Cantidad actual: ${item.cantidadTotal}`,
-      async value => {
-        const cantidad = Number(value);
-        if (!Number.isInteger(cantidad) || cantidad < 0) {
-          Alert.alert("Cantidad inválida");
-          return;
-        }
-        try {
-          await apiFetch(`/api/sports/items/${item.id}`, {
-            method: "PATCH",
-            body: JSON.stringify({
-              estadoFisico: item.estadoFisico || "BUENO",
-              cantidadTotal: cantidad
-            })
-          });
-          loadData();
-        } catch (error) {
-          Alert.alert("Error", error.message);
-        }
-      },
-      "plain-text",
-      String(item.cantidadTotal || 0)
-    );
+  function startEditMaterial(item) {
+    setEditingMaterialId(String(item.id));
+    setEditCantidad(String(item.cantidadTotal || 0));
   }
 
+  async function updateMaterial(item) {
+    const cantidad = Number(editCantidad);
+
+    if (!Number.isInteger(cantidad) || cantidad < 0) {
+      Alert.alert("Invalid quantity", "Enter a valid quantity.");
+      return;
+    }
+
+    try {
+      await apiFetch(`/api/sports/items/${item.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          estadoFisico: item.estadoFisico || "BUENO",
+          cantidadTotal: cantidad
+        })
+      });
+
+      setEditingMaterialId(null);
+      setEditCantidad("");
+      Alert.alert("Success", "Quantity updated.");
+      loadData();
+    } catch (error) {
+      Alert.alert("Error", error.message);
+    }
+  }
   async function returnLoan(loan, condition) {
     try {
       await apiFetch(`/api/sports/loans/${loan.loanId}/return`, {
@@ -199,8 +203,24 @@ export default function AdminScreen() {
                 <Text style={styles.detail}>
                   Quantity: {item.cantidadTotal} · {item.estadoFisico}
                 </Text>
-                <Action label="Update quantity" secondary
-                  press={() => updateMaterial(item)} />
+                {editingMaterialId === String(item.id) ? (
+                  <View style={{ marginTop: 12 }}>
+                    <Input label="New total quantity"
+                      value={editCantidad}
+                      change={setEditCantidad}
+                      keyboard="numeric" />
+                    <Action label="Save quantity"
+                      press={() => updateMaterial(item)} />
+                    <Action label="Cancel" secondary
+                      press={() => {
+                        setEditingMaterialId(null);
+                        setEditCantidad("");
+                      }} />
+                  </View>
+                ) : (
+                  <Action label="Update quantity" secondary
+                    press={() => startEditMaterial(item)} />
+                )}
               </Panel>
             ))}
           </>
